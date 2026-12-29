@@ -3,6 +3,7 @@ package app.opener;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.res.TypedArray;
 import android.graphics.Typeface;
 import android.util.SparseBooleanArray;
 import android.view.ActionMode;
@@ -23,9 +24,13 @@ abstract class ListPane extends Pane {
     float textSize = 13;
     /** Width of the widest row in character cells; 0 wraps rows to the screen instead. */
     int cells;
+    private final int textColor;
 
     ListPane(MainActivity activity) {
         this.activity = activity;
+        TypedArray style = activity.obtainStyledAttributes(new int[] {android.R.attr.textColorPrimary});
+        textColor = style.getColor(0, 0xff808080);
+        style.recycle();
         HorizontalScrollView scroll = new HorizontalScrollView(activity) {
             private final ScaleGestureDetector pinch = new ScaleGestureDetector(getContext(),
                     new ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -105,6 +110,7 @@ abstract class ListPane extends Pane {
         TextView t = new TextView(c);
         t.setTypeface(Typeface.MONOSPACE);
         t.setIncludeFontPadding(false);
+        t.setTextColor(textColor);
         return t;
     }
 

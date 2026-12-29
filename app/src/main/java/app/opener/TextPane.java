@@ -70,7 +70,7 @@ final class TextPane extends ListPane {
         gutter = String.valueOf(data.file.lines()).length();
         wrap = Arrays.asList("", "txt", "md", "markdown", "log", "rst", "csv").contains(data.ext);
         applyWrap();
-        info = data.file.lines() + " lines, " + data.file.charset.name() + data.note;
+        info = data.file.lines() + (data.file.lines() == 1 ? " line, " : " lines, ") + data.file.charset.name() + data.note;
         list.setAdapter(adapter);
     }
 
@@ -171,19 +171,20 @@ final class TextPane extends ListPane {
         int from = q.equals(query) && found >= 0 ? found + 1 : data.file.start(list.getFirstVisiblePosition());
         query = q;
         found = data.file.find(q, from);
+        adapter.notifyDataSetChanged();
         if (found < 0) {
             activity.toast("Not found");
         } else {
             int row = data.file.rowAt(found);
             if (row <= list.getFirstVisiblePosition() || row >= list.getLastVisiblePosition()) {
-                list.setSelectionFromTop(row, view.getHeight() / 3);
+                // Posted because the refresh above would otherwise restore the old position.
+                list.post(() -> list.setSelectionFromTop(row, view.getHeight() / 3));
             }
             if (!wrap) view.scrollTo(0, 0);
             int column = found - data.file.start(row);
             int x = (int) ((column + gutter) * cellWidth);
             if (!wrap && x > view.getWidth() * 0.8) view.scrollTo(x - view.getWidth() / 2, 0);
         }
-        adapter.notifyDataSetChanged();
     }
 
     @Override boolean onMenu(MenuItem item) {

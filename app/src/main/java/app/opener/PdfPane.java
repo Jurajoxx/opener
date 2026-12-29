@@ -79,8 +79,8 @@ final class PdfPane extends Pane {
 
     @Override void menu(Menu menu) {
         if (pdf.getPageCount() < 2) return;
-        menu.add(0, R.id.previous, 0, "‹").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
-        menu.add(0, R.id.next, 0, "›").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        menu.add(0, R.id.previous, 0, "Prev").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        menu.add(0, R.id.next, 0, "Next").setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
     }
 
     @Override boolean onMenu(MenuItem item) {

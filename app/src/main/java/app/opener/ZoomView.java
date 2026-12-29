@@ -77,7 +77,10 @@ final class ZoomView extends View {
             }
 
             @Override public boolean onDoubleTap(MotionEvent e) {
-                zoom(scale > fit * 1.5f ? fit / scale : 3, e.getX(), e.getY());
+                // Fill the screen when that is a real step, as with long screenshots.
+                float fill = Math.max(getWidth() / (float) image.getIntrinsicWidth(),
+                        getHeight() / (float) image.getIntrinsicHeight()) / fit;
+                zoom(scale > fit * 1.3f ? fit / scale : fill > 1.5f ? fill : 3, e.getX(), e.getY());
                 return true;
             }
         });

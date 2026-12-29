@@ -119,7 +119,6 @@ public final class MainActivity extends Activity {
         t.setTextSize(16);
         t.setGravity(Gravity.CENTER);
         t.setPadding(0, 0, 0, pad);
-        t.setTextIsSelectable(true);
         Button b = new Button(this);
         b.setText("Open file");
         b.setOnClickListener(v -> pick());

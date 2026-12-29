@@ -9,6 +9,7 @@ import android.graphics.Paint;
 import android.graphics.Picture;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.graphics.drawable.AnimatedImageDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
@@ -16,6 +17,7 @@ import app.opener.formats.FormatException;
 import app.opener.formats.Raster;
 import app.opener.formats.Source;
 import com.caverock.androidsvg.SVG;
+import com.caverock.androidsvg.SVGExternalFileResolver;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -82,6 +84,13 @@ final class Pictures {
     }
 
     static Pictures svg(Source src) throws Exception {
+        // Fonts named in the file are looked up on the device, falling back to its sans-serif instead of a serif.
+        SVG.registerExternalFileResolver(new SVGExternalFileResolver() {
+            @Override public Typeface resolveFont(String family, int weight, String style) {
+                boolean italic = !"Normal".equalsIgnoreCase(style);
+                return Typeface.create(Typeface.create(family, Typeface.NORMAL), Math.max(1, Math.min(1000, weight)), italic);
+            }
+        });
         SVG svg;
         try (InputStream in = src.open()) {
             svg = SVG.getFromInputStream(in);

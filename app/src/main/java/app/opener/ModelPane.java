@@ -24,16 +24,16 @@ final class ModelPane extends Pane {
         view = surface;
         StringBuilder b = new StringBuilder();
         if (mesh.triangles.count > 0) b.append(count(mesh.triangles.count / 3, "triangle"));
-        else if (mesh.lines.count > 0) b.append(count(mesh.lines.count / 2, "segment"));
-        else b.append(count(mesh.points.count, "point"));
-        b.append(String.format(Locale.ROOT, ", %.4g × %.4g × %.4g", mesh.max[0] - mesh.min[0], mesh.max[1] - mesh.min[1],
+        if (mesh.lines.count > 0) b.append(count(mesh.lines.count / 2, "segment"));
+        if (mesh.points.count > 0) b.append(count(mesh.points.count, "point"));
+        b.append(String.format(Locale.ROOT, "%.4g × %.4g × %.4g", mesh.max[0] - mesh.min[0], mesh.max[1] - mesh.min[1],
                 mesh.max[2] - mesh.min[2]));
         if (mesh.note != null) b.append(". ").append(mesh.note);
         info = b.toString();
     }
 
     private static String count(long n, String what) {
-        return String.format(Locale.ROOT, "%,d %s%s", n, what, n == 1 ? "" : "s");
+        return String.format(Locale.ROOT, "%,d %s%s, ", n, what, n == 1 ? "" : "s");
     }
 
     @Override void menu(Menu menu) {
