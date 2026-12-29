@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.application' version '8.13.0'
+}
+
+android {
+    namespace = 'app.opener'
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = 'app.opener'
+        minSdk = 28
+        targetSdk = 34
+        versionCode = 1
+        versionName = '1.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            // Personal use only: signed with the local debug key so the APK installs directly.
+            signingConfig = signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // No encrypted dependency report for Google inside the APK.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
+    lint {
+        disable 'HardcodedText', 'SetTextI18n', 'OldTargetApi'
+    }
+}
+
+dependencies {
+    implementation 'com.caverock:androidsvg-aar:1.4'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}
+
+// Fail the build if anything, including a library, sneaks in a permission.
+def checkNoPermissions = tasks.register('checkNoPermissions') {
+    dependsOn 'processReleaseMainManifest'
+    def manifest = layout.buildDirectory.file('intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml')
+    doLast {
+        if (manifest.get().asFile.text.contains('<uses-permission')) {
+            throw new GradleException('The merged manifest requests a permission')
+        }
+    }
+}
+tasks.configureEach { if (name == 'assembleRelease') dependsOn checkNoPermissions }

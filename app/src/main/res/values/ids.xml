@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="open" type="id" />
+    <item name="as_auto" type="id" />
+    <item name="as_text" type="id" />
+    <item name="as_hex" type="id" />
+    <item name="as_web" type="id" />
+    <item name="background" type="id" />
+    <item name="find" type="id" />
+    <item name="wrap" type="id" />
+    <item name="encoding" type="id" />
+    <item name="copy" type="id" />
+    <item name="select_all" type="id" />
+    <item name="edges" type="id" />
+    <item name="reset" type="id" />
+    <item name="previous" type="id" />
+    <item name="next" type="id" />
+</resources>

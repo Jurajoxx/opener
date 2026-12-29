@@ -1,0 +1,73 @@
+package app.opener.formats;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.nio.ByteBuffer;
+import org.junit.Test;
+
+/** Compares each decoder with pixels produced by an independent implementation. */
+public class RasterTest {
+    @Test public void matchesReferenceDecoders() throws Exception {
+        StringBuilder bad = new StringBuilder();
+        for (String name : Samples.names("raster")) {
+            if (name.endsWith(".rgba")) continue;
+            byte[] data = Samples.read("raster/" + name);
+            Source src = Source.of(name, data);
+            Sniffer.Result r = Sniffer.sniff(src.ext(), src.head(Sniffer.HEAD), data.length);
+            try {
+                assertEquals(Sniffer.Kind.RASTER, r.kind);
+                int diff = maxDifference(Raster.decode(r.format, data), Samples.read("raster/" + name + ".rgba"));
+                // Block compression and CMYK round trips are inexact; RGBE loses precision in dark channels.
+                int allowed = name.endsWith("hdr") ? 30 : name.matches(".*(dds|pfm|cmyk.psd)") ? 9 : 1;
+                if (diff > allowed) bad.append(name).append(" differs by ").append(diff).append('\n');
+            } catch (Exception | AssertionError e) {
+                bad.append(name).append(' ').append(r).append(' ').append(e).append('\n');
+            }
+        }
+        assertEquals("", bad.toString());
+    }
+
+    private static int maxDifference(Raster r, byte[] expected) {
+        ByteBuffer b = ByteBuffer.wrap(expected);
+        assertEquals(b.getInt(), r.width);
+        assertEquals(b.getInt(), r.height);
+        int worst = 0;
+        for (int c : r.argb) {
+            int er = b.get() & 255, eg = b.get() & 255, eb = b.get() & 255, ea = b.get() & 255;
+            worst = Math.max(worst, Math.abs((c >>> 24) - ea));
+            if (ea == 0) continue;
+            worst = Math.max(worst, Math.max(Math.abs((c >> 16 & 255) - er),
+                    Math.max(Math.abs((c >> 8 & 255) - eg), Math.abs((c & 255) - eb))));
+        }
+        return worst;
+    }
+
+    @Test public void shrinkKeepsColour() throws Exception {
+        Raster r = Raster.decode("pnm", Samples.read("raster/p6.ppm")).shrink(100);
+        assertTrue(r.width * r.height <= 100);
+        assertEquals(255, r.argb[0] >>> 24);
+    }
+
+    /** Damaged files must fail with a message, never crash or hang. */
+    @Test(timeout = 60000) public void survivesDamage() throws Exception {
+        java.util.Random rnd = new java.util.Random(1);
+        for (String name : Samples.names("raster")) {
+            if (name.endsWith(".rgba")) continue;
+            byte[] data = Samples.read("raster/" + name);
+            Source src = Source.of(name, data);
+            String format = Sniffer.sniff(src.ext(), src.head(Sniffer.HEAD), data.length).format;
+            for (int i = 0; i < 60; i++) {
+                byte[] d = java.util.Arrays.copyOf(data, i % 3 == 0 ? rnd.nextInt(data.length) + 1 : data.length);
+                for (int k = 0; k < i % 5; k++) d[rnd.nextInt(Math.min(d.length, 200))] = (byte) rnd.nextInt();
+                try {
+                    Raster.decode(format, d);
+                } catch (FormatException | OutOfMemoryError expected) {
+                    // The app reports both; a damaged header can claim a huge but valid size.
+                } catch (Throwable t) {
+                    throw new AssertionError(name + " round " + i, t);
+                }
+            }
+        }
+    }
+}
