@@ -257,16 +257,33 @@ final class SimpleRasters {
         return Raster.clamp(Math.pow(Math.max(0, v), 1 / 2.2) * 255);
     }
 
+    /** CIE XYZ to Radiance's standard RGB primaries with their equal-energy white point. */
+    private static final double[] XYZ_RGB = {2.5653, -1.1668, -0.3985,
+            -1.0221, 1.9783, 0.0438, 0.0747, -0.2519, 1.1772};
+
     static Raster hdr(byte[] d) throws FormatException {
         int p = 0;
-        String line;
-        String[] dim;
-        while (true) {
+        boolean xyz = false;
+        double exposure = 1;
+        while (true) { // header lines up to an empty one
             int s = p;
             while (d[p] != '\n') p++;
-            line = new String(d, s, p++ - s, java.nio.charset.StandardCharsets.ISO_8859_1).trim();
-            dim = line.split("\\s+");
-            if (dim.length == 4 && dim[0].endsWith("Y") && dim[2].endsWith("X")) break;
+            String line = new String(d, s, p++ - s, java.nio.charset.StandardCharsets.ISO_8859_1).trim();
+            if (line.isEmpty()) break;
+            if (line.startsWith("FORMAT=")) {
+                String format = line.substring(7).trim();
+                xyz = format.equals("32-bit_rle_xyze");
+                if (!xyz && !format.equals("32-bit_rle_rgbe")) throw new FormatException("Unsupported HDR format " + format);
+            } else if (line.startsWith("EXPOSURE=")) {
+                exposure *= Double.parseDouble(line.substring(9).trim());
+            }
+        }
+        int s = p;
+        while (d[p] != '\n') p++;
+        String size = new String(d, s, p++ - s, java.nio.charset.StandardCharsets.ISO_8859_1).trim();
+        String[] dim = size.split("\\s+");
+        if (!size.matches("[-+]Y\\s+\\d+\\s+[-+]X\\s+\\d+")) {
+            throw new FormatException("Unsupported HDR pixel order: " + size);
         }
         int h = Integer.parseInt(dim[1]), w = Integer.parseInt(dim[3]);
         Raster r = new Raster(w, h);
@@ -299,10 +316,18 @@ final class SimpleRasters {
             }
             for (int x = 0; x < w; x++) {
                 double f = u8(row, x * 4 + 3) == 0 ? 0 : Math.pow(2, u8(row, x * 4 + 3) - 136);
-                r.argb[y * w + x] = Raster.rgb(tone(u8(row, x * 4) * f), tone(u8(row, x * 4 + 1) * f),
-                        tone(u8(row, x * 4 + 2) * f));
+                double a = u8(row, x * 4) * f, b = u8(row, x * 4 + 1) * f, c = u8(row, x * 4 + 2) * f;
+                if (xyz) {
+                    double cx = a, cy = b, cz = c;
+                    a = XYZ_RGB[0] * cx + XYZ_RGB[1] * cy + XYZ_RGB[2] * cz;
+                    b = XYZ_RGB[3] * cx + XYZ_RGB[4] * cy + XYZ_RGB[5] * cz;
+                    c = XYZ_RGB[6] * cx + XYZ_RGB[7] * cy + XYZ_RGB[8] * cz;
+                }
+                r.argb[y * w + (dim[2].startsWith("-") ? w - 1 - x : x)] = Raster.rgb(tone(a), tone(b), tone(c));
             }
         }
+        // By the file format, EXPOSURE has already been applied to the stored pixels, so they are shown as they are.
+        if (exposure != 1) r.note = String.format(java.util.Locale.ROOT, "Exposure %.4g", exposure);
         if (dim[0].startsWith("+")) r.flipVertical();
         return r;
     }

@@ -70,6 +70,34 @@ public class RasterTest {
         }
     }
 
+    /** Written by Radiance's own ra_xyze, which leaves normal brightness and a tiny EXPOSURE in the file. */
+    @Test public void hdrExposureIsAlreadyApplied() throws Exception {
+        assertEquals("Exposure 0.005587", load("xyze.hdr").note);
+        byte[] d = Samples.read("raster/a.hdr");
+        String s = new String(d, java.nio.charset.StandardCharsets.ISO_8859_1);
+        byte[] e = s.replaceFirst("FORMAT", "EXPOSURE=4\nEXPOSURE= 2\nFORMAT")
+                .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        Raster r = load("e.hdr", e);
+        assertEquals("Exposure 8.000", r.note);
+        org.junit.Assert.assertArrayEquals(load("a.hdr").argb, r.argb);
+    }
+
+    private static String error(String name, byte[] d) throws Exception {
+        try {
+            load(name, d);
+            return "no error";
+        } catch (FormatException e) {
+            return e.getMessage();
+        }
+    }
+
+    @Test public void namesUnsupportedHdr() throws Exception {
+        String s = new String(Samples.read("raster/a.hdr"), java.nio.charset.StandardCharsets.ISO_8859_1);
+        java.nio.charset.Charset c = java.nio.charset.StandardCharsets.ISO_8859_1;
+        assertEquals("Unsupported HDR format 32-bit_foo", error("a.hdr", s.replaceFirst("32-bit_rle_rgbe", "32-bit_foo").getBytes(c)));
+        assertEquals("Unsupported HDR pixel order: +X 26 +Y 37", error("a.hdr", s.replace("-Y 26 +X 37", "+X 26 +Y 37").getBytes(c)));
+    }
+
     @Test public void halfFloat() {
         assertEquals(1f, Tiff.half(0x3c00), 0);
         assertEquals(-2f, Tiff.half(0xc000), 0);
