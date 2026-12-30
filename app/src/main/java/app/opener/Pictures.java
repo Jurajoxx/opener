@@ -55,7 +55,7 @@ final class Pictures {
             }
         }
         Raster r = Raster.decode(format, data);
-        String info = r.width + " × " + r.height;
+        String info = r.width + " × " + r.height + (r.note == null ? "" : ". " + r.note);
         r = r.shrink(MAX_PIXELS);
         return new Pictures(wrap(res, Bitmap.createBitmap(r.argb, r.width, r.height, Bitmap.Config.ARGB_8888)), info);
     }

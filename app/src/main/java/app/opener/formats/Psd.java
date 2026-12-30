@@ -36,6 +36,7 @@ final class Psd {
         int stride = depth == 1 ? (w + 7) / 8 : w * depth / 8;
         byte[][] plane = new byte[used][w * h];
         byte[] row = new byte[stride];
+        boolean damaged = false;
         int table = at, entry = big ? 4 : 2;
         if (compression == 1) at += channels * h * entry;
         for (int c = 0; c < used; c++) {
@@ -43,8 +44,9 @@ final class Psd {
                 if (compression == 1) {
                     int q = table + (c * h + y) * entry;
                     int len = big ? b.getInt(q) : b.getShort(q) & 0xffff;
-                    PackBits.decode(d, at, Math.min(d.length, at + len), row, 0, stride);
-                    at += len;
+                    java.util.Arrays.fill(row, (byte) 0);
+                    damaged |= len < 0 || len > d.length - at || !PackBits.decode(d, at, at + len, row, 0, stride);
+                    at = len < 0 || len > d.length - at ? d.length : at + len;
                 } else {
                     System.arraycopy(d, at, row, 0, stride);
                     at += stride;
@@ -70,6 +72,7 @@ final class Psd {
             if (alpha) c = c & 0xffffff | plane[base][i] << 24;
             r.argb[i] = c;
         }
+        if (damaged) r.note = Raster.DAMAGED;
         return r;
     }
 

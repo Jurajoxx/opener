@@ -43,6 +43,41 @@ public class RasterTest {
         return worst;
     }
 
+    private static Raster load(String name) throws Exception {
+        return load(name, Samples.read("raster/" + name));
+    }
+
+    private static Raster load(String name, byte[] d) throws Exception {
+        Sniffer.Result r = Sniffer.sniff(Source.of(name, d).ext(), java.util.Arrays.copyOf(d, Math.min(d.length, Sniffer.HEAD)),
+                d.length);
+        return Raster.decode(r.format, d);
+    }
+
+    /** Intact files carry no warning; files with overwritten compressed data do. */
+    @Test public void reportsDamage() throws Exception {
+        for (String name : new String[] {"lzw.tif", "defl.tif", "pack.tif", "strips.tif", "raw.tif", "rle.psd"}) {
+            assertEquals(name, null, load(name).note);
+            // Cut the file in the middle of its largest block, the pixel data.
+            byte[] d = Samples.read("raster/" + name);
+            int at = name.endsWith("psd") ? d.length - 300 : d.length - Math.min(700, d.length / 4);
+            assertEquals(name, Raster.DAMAGED, load(name, java.util.Arrays.copyOf(d, at)).note);
+        }
+        // Flipped bytes inside a run-length or deflate stream.
+        for (String name : new String[] {"defl.tif", "rle.psd"}) {
+            byte[] d = Samples.read("raster/" + name);
+            for (int i = 0; i < 20; i++) d[d.length - 400 + i] ^= 0x55;
+            assertEquals(name, Raster.DAMAGED, load(name, d).note);
+        }
+    }
+
+    @Test public void halfFloat() {
+        assertEquals(1f, Tiff.half(0x3c00), 0);
+        assertEquals(-2f, Tiff.half(0xc000), 0);
+        assertEquals(65504f, Tiff.half(0x7bff), 0);
+        assertEquals(5.9604645e-8f, Tiff.half(1), 0);
+        assertTrue(Float.isNaN(Tiff.half(0x7e00)));
+    }
+
     @Test public void shrinkKeepsColour() throws Exception {
         Raster r = Raster.decode("pnm", Samples.read("raster/p6.ppm")).shrink(100);
         assertTrue(r.width * r.height <= 100);

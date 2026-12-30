@@ -59,6 +59,10 @@ final class Tiff {
         }
         if (photo > 3 && photo != 5) throw new FormatException("Unsupported TIFF colour space " + photo);
         if (predictor > 2) throw new FormatException("Unsupported TIFF predictor");
+        if (sample < 1 || sample > 4) throw new FormatException("Unsupported TIFF sample format " + sample);
+        if (sample == 3 && bits != 16 && bits != 32) throw new FormatException("Unsupported TIFF depth: " + bits + "-bit float");
+        if (sample == 2 && photo > 1) throw new FormatException("Unsupported TIFF: signed colour samples");
+        if (tag(266, 1) != 1) throw new FormatException("Unsupported TIFF bit order (FillOrder 2)");
         int color = photo == 2 ? 3 : photo == 5 ? 4 : 1;
         if (tiled && (long) tw * th > Math.max(1 << 24, 4L * w * h)) throw new FormatException("The TIFF data is damaged");
         if (spp < color || spp > 64) throw new FormatException("Unsupported TIFF layout");
@@ -71,18 +75,22 @@ final class Tiff {
         int stride = Math.toIntExact(((long) tw * inBlock * bits + 7) / 8);
         byte[][] block = new byte[planar ? used : 1][Math.multiplyExact(stride, th)];
         // Greyscale data deeper than 8 bits rarely spans the full range, so stretch it.
-        double[] range = bits >= 16 && color == 1 ? new double[] {Double.MAX_VALUE, -Double.MAX_VALUE} : null;
+        double[] range = (bits >= 16 || sample == 2) && color == 1 ? new double[] {Double.MAX_VALUE, -Double.MAX_VALUE} : null;
         float[] deep = range == null ? null : new float[w * h];
         double full = sample == 3 ? 1 : Math.pow(2, bits) - 1;
         double[] v = new double[used];
+        boolean damaged = false, any = false;
         for (int ty = 0; ty < down; ty++) {
             for (int tx = 0; tx < across; tx++) {
                 int rows = tiled ? th : Math.min(th, h - ty * th);
                 for (int k = 0; k < block.length; k++) {
                     int i = ty * across + tx + k * across * down;
-                    int at = Math.toIntExact(offsets[i]);
+                    int at = (int) Math.min(offsets[i], d.length);
                     int len = counts == null ? d.length - at : (int) Math.min(counts[i], d.length - at);
-                    expand(compression, at, len, block[k], stride * rows);
+                    // Blank the buffer, or missing data would show as a copy of the previous strip.
+                    java.util.Arrays.fill(block[k], (byte) 0);
+                    damaged |= !expand(compression, at, len, block[k], stride * rows);
+                    any |= len > 0;
                     if (predictor == 2) undoPredictor(block[k], stride, rows, tw, inBlock, bits);
                 }
                 for (int y = 0; y < rows && ty * th + y < h; y++) {
@@ -119,6 +127,8 @@ final class Tiff {
                 }
             }
         }
+        if (!any) throw new FormatException("The TIFF file has no image data");
+        if (damaged) r.note = Raster.DAMAGED;
         if (deep != null) {
             double k = range[1] > range[0] ? 255 / (range[1] - range[0]) : 0;
             for (int i = 0; i < deep.length; i++) {
@@ -142,18 +152,27 @@ final class Tiff {
                 t.argb[y * t.width + x] = r.argb[sy * r.width + sx];
             }
         }
+        t.note = r.note;
         return t;
     }
 
     private double value(byte[] a, int row, int i, int bits, int sample) {
         if (bits < 8) return a[row + i * bits / 8] >> 8 - bits - i * bits % 8 & (1 << bits) - 1;
-        if (bits == 8) return a[row + i] & 0xff;
+        if (bits == 8) return sample == 2 ? a[row + i] : a[row + i] & 0xff;
         boolean little = b.order() == ByteOrder.LITTLE_ENDIAN;
         int p = row + i * bits / 8, v = 0, size = bits / 8;
         for (int k = 0; k < size; k++) v = v << 8 | a[little ? p + size - 1 - k : p + k] & 0xff;
-        if (sample == 3 && bits == 32) return Float.intBitsToFloat(v);
+        if (sample == 3) return bits == 32 ? Float.intBitsToFloat(v) : half(v);
         if (sample == 2) return bits == 16 ? (short) v : v;
         return v & 0xffffffffL;
+    }
+
+    /** IEEE 754 half precision. */
+    static float half(int v) {
+        int exp = v >> 10 & 31, m = v & 1023;
+        double f = exp == 0 ? m * 0x1p-24 : exp < 31 ? (1024 + m) * Math.pow(2, exp - 25)
+                : m == 0 ? Double.POSITIVE_INFINITY : Double.NaN;
+        return (float) ((v & 0x8000) == 0 ? f : -f);
     }
 
     private void undoPredictor(byte[] a, int stride, int rows, int w, int spp, int bits) throws FormatException {
@@ -174,31 +193,38 @@ final class Tiff {
         }
     }
 
-    private void expand(int compression, int at, int len, byte[] out, int size) throws FormatException {
+    /** Fills out[0, size). False when the data ends early or is recognisably damaged. */
+    private boolean expand(int compression, int at, int len, byte[] out, int size) throws FormatException {
         switch (compression) {
-            case 1: System.arraycopy(d, at, out, 0, Math.min(len, size)); break;
-            case 5: lzw(at, at + len, out, size); break;
+            case 1: System.arraycopy(d, at, out, 0, Math.min(len, size)); return len >= size;
+            case 5: return lzw(at, at + len, out, size);
             case 8: case 32946: {
                 Inflater z = new Inflater();
                 try {
                     z.setInput(d, at, len);
                     int n = 0, k;
                     while (n < size && (k = z.inflate(out, n, size - n)) > 0) n += k;
+                    // Reading on to the end of the stream makes the inflater verify its checksum.
+                    byte[] rest = new byte[4096];
+                    while (n == size && z.inflate(rest) > 0) { /* padding rows some writers add */ }
+                    return n == size;
                 } catch (DataFormatException e) {
-                    throw new FormatException("The TIFF data is damaged");
+                    return false;
                 } finally {
                     z.end();
                 }
-                break;
             }
-            case 32773: PackBits.decode(d, at, at + len, out, 0, size); break;
+            case 32773: return PackBits.decode(d, at, at + len, out, 0, size);
             case 2: case 3: case 4: throw new FormatException("Fax-compressed TIFF is not supported");
             case 6: case 7: throw new FormatException("JPEG-compressed TIFF is not supported");
             default: throw new FormatException("Unsupported TIFF compression " + compression);
         }
     }
 
-    private void lzw(int p, int end, byte[] out, int size) {
+    private boolean lzw(int p, int end, byte[] out, int size) throws FormatException {
+        if (end - p >= 2 && d[p] == 0 && (d[p + 1] & 1) != 0) {
+            throw new FormatException("Unsupported TIFF compression 5 (old-style LZW)");
+        }
         int[] prefix = new int[4097], length = new int[4097];
         byte[] last = new byte[4097];
         for (int i = 0; i < 256; i++) {
@@ -208,20 +234,20 @@ final class Tiff {
         int next = 258, width = 9, prev = -1, acc = 0, have = 0, o = 0;
         while (o < size) {
             while (have < width) {
-                if (p >= end) return;
+                if (p >= end) return false;
                 acc = acc << 8 | d[p++] & 255;
                 have += 8;
             }
             int code = acc >>> have - width & (1 << width) - 1;
             have -= width;
-            if (code == 257) return;
+            if (code == 257) return false;
             if (code == 256) {
                 next = 258;
                 width = 9;
                 prev = -1;
                 continue;
             }
-            if (code > next || code == next && prev < 0) return;
+            if (code > next || code == next && prev < 0) return false;
             int source = code < next ? code : prev;
             int n = length[source] + (code < next ? 0 : 1);
             int c = source;
@@ -242,5 +268,6 @@ final class Tiff {
             o += n;
             prev = code;
         }
+        return true;
     }
 }

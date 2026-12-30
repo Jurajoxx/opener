@@ -8,6 +8,10 @@ public final class Raster {
 
     public final int width, height;
     public final int[] argb;
+    /** Shown to the user next to the image size, for example when part of the file is damaged. */
+    public String note;
+
+    static final String DAMAGED = "File is damaged";
 
     Raster(int width, int height) throws FormatException {
         if (width <= 0 || height <= 0) throw new FormatException("Invalid image size: " + width + " x " + height);
@@ -69,7 +73,9 @@ public final class Raster {
                 if (a > 0) out[y * w + x] = (int) (a / n) << 24 | (int) (r / a) << 16 | (int) (g / a) << 8 | (int) (b / a);
             }
         }
-        return new Raster(w, h, out);
+        Raster r = new Raster(w, h, out);
+        r.note = note;
+        return r;
     }
 
     public static Raster decode(String format, byte[] d) throws FormatException {
