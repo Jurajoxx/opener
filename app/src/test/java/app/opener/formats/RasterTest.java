@@ -98,6 +98,19 @@ public class RasterTest {
         assertEquals("Unsupported HDR pixel order: +X 26 +Y 37", error("a.hdr", s.replace("-Y 26 +X 37", "+X 26 +Y 37").getBytes(c)));
     }
 
+    @Test public void fits() throws Exception {
+        assertEquals("Black 0.000, white 36.43", load("f32.fits").note);
+        assertEquals(null, load("unit.fits").note);
+        assertEquals("3 planes as RGB", load("cube.fits").note);
+        assertEquals("Black 0.000, white 2.550e+04. Plane 1 of 5", load("ext.fits").note);
+        byte[] d = Samples.read("raster/u8.fits");
+        assertEquals(Raster.DAMAGED, load("u8.fits", java.util.Arrays.copyOf(d, 2880 + 500)).note);
+        assertEquals("Unsupported FITS variant: tile-compressed image",
+                error("z.fits", Samples.read("other/compressed.fits")));
+        assertEquals("This FITS file contains no image, only headers or tables",
+                error("t.fits", Samples.read("other/table.fits")));
+    }
+
     @Test public void halfFloat() {
         assertEquals(1f, Tiff.half(0x3c00), 0);
         assertEquals(-2f, Tiff.half(0xc000), 0);

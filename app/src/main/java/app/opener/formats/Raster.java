@@ -91,6 +91,7 @@ public final class Raster {
                 case "xpm": return SimpleRasters.xpm(new String(d, StandardCharsets.ISO_8859_1));
                 case "dds": return Dds.decode(d);
                 case "psd": return Psd.decode(d);
+                case "fits": return Fits.decode(d);
                 case "tiff": return Tiff.decode(d);
                 default: throw new FormatException("Unknown image format: " + format);
             }
