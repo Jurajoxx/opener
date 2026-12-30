@@ -124,6 +124,16 @@ public class RasterTest {
         assertEquals("Unsupported Sun Raster depth: 4-bit", error("im_raw.ras", d));
     }
 
+    @Test public void xwd() throws Exception {
+        byte[] d = Samples.read("raster/x_true24.xwd");
+        assertEquals(null, load("x_true24.xwd").note);
+        assertEquals(Raster.DAMAGED, load("x_true24.xwd", java.util.Arrays.copyOf(d, d.length - 500)).note);
+        d[59] = 5; // red mask with a gap
+        assertEquals("Unsupported X window dump colour masks ff0005 ff00 ff", error("x_true24.xwd", d));
+        d[7] = 6; // the old X10 version is not recognised at all
+        assertEquals(Sniffer.Kind.HEX, Sniffer.sniff("xwd", java.util.Arrays.copyOf(d, Sniffer.HEAD), d.length).kind);
+    }
+
     @Test public void halfFloat() {
         assertEquals(1f, Tiff.half(0x3c00), 0);
         assertEquals(-2f, Tiff.half(0xc000), 0);

@@ -92,6 +92,7 @@ public final class Raster {
                 case "dds": return Dds.decode(d);
                 case "psd": return Psd.decode(d);
                 case "fits": return Fits.decode(d);
+                case "xwd": return Xwd.decode(d);
                 case "sun": return SunRaster.decode(d);
                 case "tiff": return Tiff.decode(d);
                 default: throw new FormatException("Unknown image format: " + format);

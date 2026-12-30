@@ -55,6 +55,7 @@ public final class Sniffer {
         if (starts(h, "farbfeld")) return raster("farbfeld");
         if (starts(h, "#?RADIANCE") || starts(h, "#?RGBE")) return raster("hdr");
         if (starts(h, "SIMPLE  =")) return raster("fits");
+        if (Xwd.matches(h, size)) return raster("xwd");
         if (starts(h, "icns")) return raster("icns");
         if (starts(h, "/* XPM */")) return raster("xpm");
         if (isPnm(h)) return raster("pnm");
