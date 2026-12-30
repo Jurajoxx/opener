@@ -10,13 +10,16 @@ opens as text, and an STL is recognised even without its extension.
 
 | Kind | Formats |
 | --- | --- |
-| Images | SVG, SVGZ, PNG, JPEG, GIF, WebP, BMP, ICO, HEIC and AVIF (if the device can decode them), DNG and some other camera raw files, TIFF, PSD, PSB, TGA, DDS, PCX, QOI, Radiance HDR, PPM/PGM/PBM/PAM/PFM, farbfeld, XBM, XPM, ICNS, Krita, OpenRaster |
+| Images | SVG, SVGZ, PNG, JPEG, GIF, WebP, BMP, ICO, HEIC and AVIF (if the device can decode them), DNG and some other camera raw files, TIFF, PSD, PSB, TGA, DDS, PCX, QOI, Radiance HDR, PPM/PGM/PBM/PAM/PFM, farbfeld, XBM, XPM, FITS, Sun Raster, X window dumps (XWD), ICNS, Krita, OpenRaster |
 | Text | Any text file, with highlighting for common programming, markup and configuration languages. Detects UTF-8, UTF-16 and older encodings, which can also be chosen by hand |
 | 3D and CAD | STL, OBJ, PLY, OFF, 3MF, AMF, 3DS, glTF/GLB, DXF, G-code |
 | Other | PDF, HTML (as source or rendered offline), `.gz` (shows the file inside), ZIP-based files (lists the contents), hex view for everything else |
 
 Known limits: 3D models show no textures; OBJ ignores `.mtl` colours; glTF must be self-contained and not
-Draco-compressed; DXF shows no text or hatches and must be ASCII; fax- and JPEG-compressed TIFF is not supported.
+Draco-compressed; DXF shows no text or hatches and must be ASCII; fax- and JPEG-compressed TIFF is not supported;
+FITS shows the first image and plane only, not tile-compressed ones, and always draws the first row at the bottom
+(netpbm writes FITS files the other way up). A picture with missing or corrupt data is shown as far as possible with
+"File is damaged" next to its size.
 STEP opens as text. FBX and Blender files open as hex.
 
 ## Privacy
