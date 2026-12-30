@@ -111,6 +111,19 @@ public class RasterTest {
                 error("t.fits", Samples.read("other/table.fits")));
     }
 
+    @Test public void sunRaster() throws Exception {
+        assertEquals(null, load("im_raw.ras").note);
+        byte[] d = Samples.read("raster/im_ff.sun"); // run-length encoded
+        assertEquals(Raster.DAMAGED, load("im_ff.sun", java.util.Arrays.copyOf(d, 2000)).note);
+        d = Samples.read("raster/im_raw.ras");
+        assertEquals(Raster.DAMAGED, load("im_raw.ras", java.util.Arrays.copyOf(d, 2000)).note);
+        d[23] = 5;
+        assertEquals("Unsupported Sun Raster type 5 (IFF)", error("im_raw.ras", d));
+        d[23] = 1;
+        d[15] = 4;
+        assertEquals("Unsupported Sun Raster depth: 4-bit", error("im_raw.ras", d));
+    }
+
     @Test public void halfFloat() {
         assertEquals(1f, Tiff.half(0x3c00), 0);
         assertEquals(-2f, Tiff.half(0xc000), 0);

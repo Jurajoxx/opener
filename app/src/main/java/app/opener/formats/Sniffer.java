@@ -51,6 +51,7 @@ public final class Sniffer {
         if (starts(h, "8BPS")) return raster("psd");
         if (starts(h, "DDS |")) return raster("dds");
         if (starts(h, "qoif")) return raster("qoi");
+        if (u8(h, 0) == 0x59 && u8(h, 1) == 0xa6 && u8(h, 2) == 0x6a && u8(h, 3) == 0x95) return raster("sun");
         if (starts(h, "farbfeld")) return raster("farbfeld");
         if (starts(h, "#?RADIANCE") || starts(h, "#?RGBE")) return raster("hdr");
         if (starts(h, "SIMPLE  =")) return raster("fits");
